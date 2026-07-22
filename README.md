@@ -25,7 +25,11 @@ Aplicación React para visualizar informes exportados desde Boxer en formato Exc
 - Node.js 18+
 - npm 9+
 
-## Instalación y uso
+## Demo
+
+[https://visualizador-de-informes.vercel.app/](https://visualizador-de-informes.vercel.app/)
+
+## Instalación y uso local
 
 ```bash
 npm install

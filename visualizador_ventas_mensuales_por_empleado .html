@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ventas mensuales por empleado — Boxer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-page:      #1a1a19;
+    --bg-card:      #242423;
+    --bg-card-2:    #2c2c2a;
+    --border:       rgba(255,255,255,0.10);
+    --border-strong:rgba(255,255,255,0.18);
+    --text-primary: #ffffff;
+    --text-secondary:#c3c2b7;
+    --text-muted:   #898781;
+    --radius:       8px;
+    --accent:       #3987e5;
+  }
+
+  body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  /* UPLOAD SCREEN */
+  #screen-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 4rem);
+    gap: 1.5rem;
+    text-align: center;
+  }
+
+  .upload-logo {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .upload-heading {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .upload-sub {
+    font-size: 14px;
+    color: var(--text-secondary);
+    max-width: 340px;
+  }
+
+  .upload-zone {
+    width: 100%;
+    max-width: 420px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    background: var(--bg-card);
+    border-color: var(--accent);
+  }
+
+  .upload-zone i { font-size: 40px; color: var(--text-muted); }
+
+  .upload-zone p { font-size: 13px; color: var(--text-secondary); }
+
+  .upload-btn {
+    display: inline-block;
+    padding: 8px 20px;
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s;
+    text-decoration: none;
+  }
+
+  .upload-btn:hover { background: var(--bg-card-2); }
+
+  /* DASHBOARD */
+  #screen-dashboard { display: none; }
+
+  .dash-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .dash-title { font-size: 18px; font-weight: 500; color: var(--text-primary); }
+  .dash-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+
+  .btn-reload {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+  .btn-reload:hover { background: var(--bg-card-2); color: var(--text-primary); }
+
+  /* KPI ROW */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .kpi {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+  }
+
+  .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .kpi-value { font-size: 24px; font-weight: 500; color: var(--text-primary); }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* PANELS */
+  .panel-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 640px) { .panel-row { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg-card);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 1rem;
+  }
+
+  /* BARS */
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .bar-name {
+    width: 100px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+
+  .bar-track {
+    flex: 1;
+    background: var(--bg-card-2);
+    border-radius: 4px;
+    height: 22px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* MEDIOS */
+  .mp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .mp-row:last-child { border-bottom: none; }
+  .mp-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .mp-name { flex: 1; font-size: 13px; color: var(--text-primary); }
+  .mp-pct { font-size: 12px; color: var(--text-muted); width: 40px; text-align: right; }
+  .mp-val { font-size: 13px; font-weight: 500; color: var(--text-primary); width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    padding: 8px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    border-bottom: 0.5px solid var(--border-strong);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 9px 10px;
+    border-bottom: 0.5px solid var(--border);
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  tfoot td {
+    font-weight: 500;
+    border-top: 1px solid var(--border-strong);
+    border-bottom: none;
+    color: var(--text-secondary);
+  }
+</style>
+</head>
+<body>
+
+<!-- UPLOAD SCREEN -->
+<div id="screen-upload">
+  <span class="upload-logo">Boxer · Informes</span>
+  <h1 class="upload-heading">Ventas mensuales por empleado</h1>
+  <p class="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el informe</p>
+  <div class="upload-zone" id="drop-zone">
+    <i class="ti ti-file-spreadsheet"></i>
+    <p>Arrastrá el archivo aquí</p>
+    <label class="upload-btn" for="file-input">
+      <i class="ti ti-upload" style="font-size:13px; margin-right:4px;"></i> Buscar archivo
+    </label>
+    <p style="font-size:11px; color:var(--text-muted);">Informe_ventas_mensual.xlsx</p>
+  </div>
+  <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none;">
+</div>
+
+<!-- DASHBOARD -->
+<div id="screen-dashboard">
+  <div class="dash-header">
+    <div>
+      <p class="dash-title">Ventas mensuales por empleado</p>
+      <p class="dash-sub" id="dash-sub">—</p>
+    </div>
+    <button class="btn-reload" id="btn-reload">
+      <i class="ti ti-upload" style="font-size:13px;"></i> Cargar otro archivo
+    </button>
+  </div>
+
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <div class="panel-row">
+    <div class="panel">
+      <p class="panel-title">Ventas por empleado</p>
+      <div id="bars"></div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Medios de pago</p>
+      <div id="medios"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="panel-title">Detalle por empleado y medio de pago</p>
+    <div class="table-wrap">
+      <table id="detail-table"></table>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#3987e5','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#4a3aa7','#e34948'];
+const fmtARS = v => '$' + Math.round(v).toLocaleString('es-AR');
+const fmtPct = v => (v * 100).toFixed(1) + '%';
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
+
+function processData(rows) {
+  const byEmpleado = {}, byMedio = {};
+  let total = 0;
+  rows.forEach(r => {
+    const nombre = (cap(r.NOMBRE || '') + ' ' + cap(r.APELLIDO || '')).trim();
+    const medio = r.MEDIO_PAGO || '';
+    const val = parseFloat(r.TOTAL) || 0;
+    total += val;
+    if (!byEmpleado[nombre]) byEmpleado[nombre] = { total: 0, medios: {} };
+    byEmpleado[nombre].total += val;
+    if (!byEmpleado[nombre].medios[medio]) byEmpleado[nombre].medios[medio] = 0;
+    byEmpleado[nombre].medios[medio] += val;
+    if (!byMedio[medio]) byMedio[medio] = 0;
+    byMedio[medio] += val;
+  });
+  const empleados = Object.entries(byEmpleado).map(([nombre, d]) => ({ nombre, ...d })).sort((a,b) => b.total - a.total);
+  const medios = Object.entries(byMedio).map(([medio, val]) => ({ medio, val })).sort((a,b) => b.val - a.val);
+  return { empleados, medios, total };
+}
+
+function render(data, filename, count) {
+  const { empleados, medios, total } = data;
+
+  document.getElementById('dash-sub').textContent = `${filename} · ${count} registros`;
+
+  document.getElementById('kpi-row').innerHTML = [
+    { label: 'Total vendido', value: fmtARS(total), sub: 'todos los empleados' },
+    { label: 'Empleados', value: empleados.length, sub: 'con ventas en el período' },
+    { label: 'Líder de ventas', value: empleados[0]?.nombre.split(' ')[0] || '—', sub: empleados[0] ? fmtARS(empleados[0].total) : '' },
+    { label: 'Medios de pago', value: medios.length, sub: 'distintos utilizados' },
+  ].map(k => `<div class="kpi"><p class="kpi-label">${k.label}</p><p class="kpi-value">${k.value}</p><p class="kpi-sub">${k.sub}</p></div>`).join('');
+
+  const maxVal = empleados[0]?.total || 1;
+  document.getElementById('bars').innerHTML = empleados.slice(0, 8).map((e, i) => {
+    const pct = Math.round(e.total / maxVal * 100);
+    const label = e.nombre.length > 13 ? e.nombre.slice(0, 13) + '…' : e.nombre;
+    return `<div class="bar-row">
+      <span class="bar-name" title="${e.nombre}">${label}</span>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%; background:${COLORS[i % COLORS.length]};">${fmtARS(e.total)}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('medios').innerHTML = medios.map((m, i) =>
+    `<div class="mp-row">
+      <span class="mp-dot" style="background:${COLORS[i % COLORS.length]};"></span>
+      <span class="mp-name">${m.medio}</span>
+      <span class="mp-pct">${fmtPct(m.val / total)}</span>
+      <span class="mp-val">${fmtARS(m.val)}</span>
+    </div>`
+  ).join('');
+
+  const allMedios = medios.map(m => m.medio);
+  const thead = `<thead><tr><th>Empleado</th>${allMedios.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">Total</th></tr></thead>`;
+  const tbody = `<tbody>${empleados.map(e =>
+    `<tr><td>${e.nombre}</td>${allMedios.map(m => `<td class="num">${e.medios[m] ? fmtARS(e.medios[m]) : '—'}</td>`).join('')}<td class="num" style="font-weight:500;">${fmtARS(e.total)}</td></tr>`
+  ).join('')}</tbody>`;
+  const totals = allMedios.map(m => empleados.reduce((s, e) => s + (e.medios[m] || 0), 0));
+  const tfoot = `<tfoot><tr><td>Total</td>${totals.map(t => `<td class="num">${fmtARS(t)}</td>`).join('')}<td class="num">${fmtARS(total)}</td></tr></tfoot>`;
+  document.getElementById('detail-table').innerHTML = thead + tbody + tfoot;
+
+  document.getElementById('screen-upload').style.display = 'none';
+  document.getElementById('screen-dashboard').style.display = 'block';
+}
+
+function parseFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const raw = XLSX.utils.sheet_to_json(ws);
+    if (!raw.length) return;
+    const rows = raw.map(r => {
+      const out = {};
+      Object.keys(r).forEach(k => { out[k.replace(/[\s_]/g, '_').toUpperCase()] = r[k]; });
+      return out;
+    });
+    render(processData(rows), file.name, raw.length);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('file-input').addEventListener('change', function() {
+  if (this.files[0]) parseFile(this.files[0]);
+});
+
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) parseFile(e.dataTransfer.files[0]); });
+
+document.getElementById('btn-reload').addEventListener('click', () => {
+  document.getElementById('file-input').value = '';
+  document.getElementById('screen-dashboard').style.display = 'none';
+  document.getElementById('screen-upload').style.display = 'flex';
+});
+</script>
+</body>
+</html>

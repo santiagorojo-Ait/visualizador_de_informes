@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demora entre ventas y cobranzas — Boxer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-page:       #1a1a19;
+    --bg-card:       #242423;
+    --bg-card-2:     #2c2c2a;
+    --border:        rgba(255,255,255,0.10);
+    --border-strong: rgba(255,255,255,0.18);
+    --text-primary:  #ffffff;
+    --text-secondary:#c3c2b7;
+    --text-muted:    #898781;
+    --radius:        8px;
+    --accent:        #3987e5;
+    --c-green:       #1baf7a;
+    --c-red:         #e34948;
+    --c-amber:       #eda100;
+  }
+
+  body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  /* UPLOAD */
+  #screen-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 4rem);
+    gap: 1.5rem;
+    text-align: center;
+  }
+  .upload-logo { font-size: 13px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .upload-heading { font-size: 22px; font-weight: 500; color: var(--text-primary); }
+  .upload-sub { font-size: 14px; color: var(--text-secondary); max-width: 360px; }
+  .upload-zone {
+    width: 100%; max-width: 420px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { background: var(--bg-card); border-color: var(--accent); }
+  .upload-zone i { font-size: 40px; color: var(--text-muted); }
+  .upload-zone p { font-size: 13px; color: var(--text-secondary); }
+  .upload-btn {
+    display: inline-block; padding: 8px 20px;
+    background: transparent; border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius); color: var(--text-primary);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: background 0.12s;
+  }
+  .upload-btn:hover { background: var(--bg-card-2); }
+
+  /* DASHBOARD */
+  #screen-dashboard { display: none; }
+
+  .dash-header {
+    display: flex; align-items: flex-start;
+    justify-content: space-between; margin-bottom: 1.5rem;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .dash-title { font-size: 18px; font-weight: 500; color: var(--text-primary); }
+  .dash-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+
+  .btn-reload {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 14px; background: transparent;
+    border: 0.5px solid var(--border-strong); border-radius: var(--radius);
+    color: var(--text-secondary); font-size: 12px; cursor: pointer;
+    transition: background 0.12s, color 0.12s; white-space: nowrap;
+  }
+  .btn-reload:hover { background: var(--bg-card-2); color: var(--text-primary); }
+
+  /* KPI */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .kpi { background: var(--bg-card); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .kpi-value { font-size: 24px; font-weight: 500; color: var(--text-primary); }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .kpi-value.danger { color: var(--c-red); }
+  .kpi-value.success { color: var(--c-green); }
+  .kpi-value.warning { color: var(--c-amber); }
+
+  /* PANELS */
+  .panel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .panel-row { grid-template-columns: 1fr; } }
+  .panel { background: var(--bg-card); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .panel-title { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; }
+
+  /* BARS (clientes con más deuda) */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-name { width: 110px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bar-track { flex: 1; background: var(--bg-card-2); border-radius: 4px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 500; color: #fff; white-space: nowrap; }
+
+  /* DEMORA BUCKETS */
+  .bucket-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .bucket-row:last-child { border-bottom: none; }
+  .bucket-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .bucket-label { flex: 1; font-size: 13px; color: var(--text-primary); }
+  .bucket-count { font-size: 12px; color: var(--text-muted); width: 60px; text-align: right; }
+  .bucket-val { font-size: 13px; font-weight: 500; color: var(--text-primary); width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filter-bar select, .filter-bar input {
+    background: var(--bg-card-2); border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius); color: var(--text-primary);
+    font-size: 12px; padding: 6px 10px; outline: none;
+  }
+  .filter-bar select:focus, .filter-bar input:focus { border-color: var(--accent); }
+  .filter-label { font-size: 12px; color: var(--text-muted); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 500; color: var(--text-muted); border-bottom: 0.5px solid var(--border-strong); white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { color: var(--text-secondary); }
+  th .sort-icon { margin-left: 4px; opacity: 0.4; font-size: 10px; }
+  th.active .sort-icon { opacity: 1; color: var(--accent); }
+  td { padding: 9px 10px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-card-2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .badge {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 4px; font-weight: 500;
+  }
+  .badge-impaga { background: rgba(227,73,72,0.15); color: #f08080; }
+  .badge-pagada { background: rgba(27,175,122,0.15); color: #5ecba1; }
+  .badge-parcial { background: rgba(237,161,0,0.15); color: #f0c040; }
+
+  .dias-pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 4px; font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .dias-ok   { background: rgba(27,175,122,0.15); color: #5ecba1; }
+  .dias-low  { background: rgba(237,161,0,0.15);  color: #f0c040; }
+  .dias-mid  { background: rgba(235,104,52,0.18); color: #f09060; }
+  .dias-high { background: rgba(227,73,72,0.15);  color: #f08080; }
+
+  tfoot td { font-weight: 500; border-top: 1px solid var(--border-strong); border-bottom: none; color: var(--text-secondary); }
+
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 12px; justify-content: flex-end; font-size: 12px; color: var(--text-muted); }
+  .pagination button {
+    background: transparent; border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius); color: var(--text-secondary);
+    padding: 4px 10px; cursor: pointer; font-size: 12px;
+    transition: background 0.12s;
+  }
+  .pagination button:hover:not(:disabled) { background: var(--bg-card-2); color: var(--text-primary); }
+  .pagination button:disabled { opacity: 0.35; cursor: default; }
+</style>
+</head>
+<body>
+
+<!-- UPLOAD -->
+<div id="screen-upload">
+  <span class="upload-logo">Boxer · Informes</span>
+  <h1 class="upload-heading">Demora entre ventas y cobranzas</h1>
+  <p class="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el informe de cobranzas</p>
+  <div class="upload-zone" id="drop-zone">
+    <i class="ti ti-file-spreadsheet"></i>
+    <p>Arrastrá el archivo aquí</p>
+    <label class="upload-btn" for="file-input">
+      <i class="ti ti-upload" style="font-size:13px; margin-right:4px;"></i> Buscar archivo
+    </label>
+    <p style="font-size:11px; color:var(--text-muted);">DemoraVentasCobranzas.xlsx</p>
+  </div>
+  <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none;">
+</div>
+
+<!-- DASHBOARD -->
+<div id="screen-dashboard">
+  <div class="dash-header">
+    <div>
+      <p class="dash-title">Demora entre ventas y cobranzas</p>
+      <p class="dash-sub" id="dash-sub">—</p>
+    </div>
+    <button class="btn-reload" id="btn-reload">
+      <i class="ti ti-upload" style="font-size:13px;"></i> Cargar otro archivo
+    </button>
+  </div>
+
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <div class="panel-row">
+    <div class="panel">
+      <p class="panel-title">Clientes con mayor deuda pendiente</p>
+      <div id="bars-deuda"></div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Distribución por días de demora</p>
+      <div id="buckets-demora"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="panel-title">Detalle de comprobantes</p>
+    <div class="filter-bar">
+      <span class="filter-label">Estado</span>
+      <select id="filter-estado">
+        <option value="">Todos</option>
+        <option value="Impaga">Impaga</option>
+        <option value="Pagada">Pagada</option>
+        <option value="Parcial">Parcial</option>
+      </select>
+      <span class="filter-label">Demora mín.</span>
+      <input type="number" id="filter-dias-min" placeholder="0" style="width:70px;">
+      <span class="filter-label">Buscar cliente</span>
+      <input type="text" id="filter-cliente" placeholder="Nombre…" style="width:160px;">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-col="cliente">Cliente <span class="sort-icon">↕</span></th>
+            <th data-col="nro" class="num">Comprobante <span class="sort-icon">↕</span></th>
+            <th data-col="fecha">Fecha venta <span class="sort-icon">↕</span></th>
+            <th data-col="monto" class="num">Monto total <span class="sort-icon">↕</span></th>
+            <th data-col="saldo" class="num">Saldo pendiente <span class="sort-icon">↕</span></th>
+            <th data-col="dias" class="num">Días demora <span class="sort-icon">↕</span></th>
+            <th data-col="estado">Estado <span class="sort-icon">↕</span></th>
+            <th data-col="fechapago">Fecha pago <span class="sort-icon">↕</span></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+        <tfoot id="table-foot"></tfoot>
+      </table>
+    </div>
+    <div class="pagination">
+      <span id="pag-info"></span>
+      <button id="pag-prev">‹ Anterior</button>
+      <button id="pag-next">Siguiente ›</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmtARS = v => '$' + Math.round(v).toLocaleString('es-AR');
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
+
+const BUCKETS = [
+  { label: 'Al día (0 días)',    min: 0,  max: 0,  color: '#1baf7a' },
+  { label: '1 a 7 días',         min: 1,  max: 7,  color: '#5ecba1' },
+  { label: '8 a 15 días',        min: 8,  max: 15, color: '#eda100' },
+  { label: '16 a 30 días',       min: 16, max: 30, color: '#eb6834' },
+  { label: 'Más de 30 días',     min: 31, max: Infinity, color: '#e34948' },
+];
+
+function diasClass(d) {
+  if (d === 0) return 'dias-ok';
+  if (d <= 7)  return 'dias-low';
+  if (d <= 15) return 'dias-mid';
+  return 'dias-high';
+}
+
+function estadoBadge(e) {
+  if (e === 'Pagada') return `<span class="badge badge-pagada">Pagada</span>`;
+  if (e === 'Parcial') return `<span class="badge badge-parcial">Parcial</span>`;
+  return `<span class="badge badge-impaga">Impaga</span>`;
+}
+
+let allRows = [];
+let sortCol = 'dias';
+let sortDir = -1;
+let currentPage = 1;
+const PAGE_SIZE = 15;
+
+function parseExcelDate(v) {
+  if (!v) return null;
+  if (typeof v === 'number') {
+    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+    return d.toLocaleDateString('es-AR');
+  }
+  return String(v);
+}
+
+function parseFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const raw = XLSX.utils.sheet_to_json(ws);
+    if (!raw.length) return;
+
+    allRows = raw.map(r => {
+      const get = (...keys) => { for (const k of keys) { const v = r[k]; if (v !== undefined && v !== null && v !== '') return v; } return ''; };
+      const diasRaw = get('Días de demora', 'Dias de demora', 'DIAS_DE_DEMORA', 'dias_demora');
+      const montoRaw = parseFloat(get('Monto total', 'MONTO_TOTAL', 'monto_total')) || 0;
+      const cobradoRaw = parseFloat(get('Monto cobrado', 'MONTO_COBRADO', 'monto_cobrado')) || 0;
+      const saldoRaw = parseFloat(get('Saldo pendiente', 'SALDO_PENDIENTE', 'saldo_pendiente')) || 0;
+      const estado = String(get('Estado', 'ESTADO') || 'Impaga');
+      const estadoFinal = cobradoRaw > 0 && saldoRaw > 0 ? 'Parcial' : estado;
+      return {
+        cliente:   String(get('Cliente', 'CLIENTE') || ''),
+        nro:       String(get('Nro de comprobante', 'NRO_DE_COMPROBANTE', 'Nro') || ''),
+        fecha:     parseExcelDate(get('Fecha de venta', 'FECHA_DE_VENTA', 'fecha_venta')),
+        monto:     montoRaw,
+        cta:       parseFloat(get('Monto en cuenta corriente', 'MONTO_EN_CUENTA_CORRIENTE')) || 0,
+        cobrado:   cobradoRaw,
+        saldo:     saldoRaw,
+        estado:    estadoFinal,
+        dias:      parseInt(diasRaw) || 0,
+        fechapago: parseExcelDate(get('Fecha de pago', 'FECHA_DE_PAGO', 'fecha_pago')) || '—',
+      };
+    });
+
+    document.getElementById('dash-sub').textContent = `${file.name} · ${allRows.length} comprobantes`;
+    renderKPIs();
+    renderBarsDeuda();
+    renderBuckets();
+    applyFiltersAndRender();
+
+    document.getElementById('screen-upload').style.display = 'none';
+    document.getElementById('screen-dashboard').style.display = 'block';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderKPIs() {
+  const impagas = allRows.filter(r => r.estado !== 'Pagada');
+  const pagadas = allRows.filter(r => r.estado === 'Pagada');
+  const totalPendiente = impagas.reduce((s, r) => s + r.saldo, 0);
+  const diasProm = impagas.length ? Math.round(impagas.reduce((s, r) => s + r.dias, 0) / impagas.length) : 0;
+  const diasMax = impagas.length ? Math.max(...impagas.map(r => r.dias)) : 0;
+
+  document.getElementById('kpi-row').innerHTML = [
+    { label: 'Saldo pendiente total',  value: fmtARS(totalPendiente), cls: 'danger',  sub: `${impagas.length} comprobantes impagos` },
+    { label: 'Demora promedio',        value: `${diasProm}d`,          cls: 'warning', sub: 'días en cobros pendientes' },
+    { label: 'Mayor demora',           value: `${diasMax}d`,           cls: 'danger',  sub: 'días sin cobrar' },
+    { label: 'Cobrado en el período',  value: fmtARS(pagadas.reduce((s,r) => s + r.cobrado, 0)), cls: 'success', sub: `${pagadas.length} comprobantes pagados` },
+  ].map(k => `<div class="kpi">
+    <p class="kpi-label">${k.label}</p>
+    <p class="kpi-value ${k.cls}">${k.value}</p>
+    <p class="kpi-sub">${k.sub}</p>
+  </div>`).join('');
+}
+
+function renderBarsDeuda() {
+  const byCliente = {};
+  allRows.filter(r => r.estado !== 'Pagada').forEach(r => {
+    if (!byCliente[r.cliente]) byCliente[r.cliente] = 0;
+    byCliente[r.cliente] += r.saldo;
+  });
+  const sorted = Object.entries(byCliente).sort((a,b) => b[1] - a[1]).slice(0, 8);
+  const max = sorted[0]?.[1] || 1;
+  document.getElementById('bars-deuda').innerHTML = sorted.map(([nombre, val]) => {
+    const pct = Math.round(val / max * 100);
+    const label = nombre.length > 18 ? nombre.slice(0, 18) + '…' : nombre;
+    return `<div class="bar-row">
+      <span class="bar-name" title="${nombre}">${label}</span>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%; background:#e34948;">${fmtARS(val)}</div>
+      </div>
+    </div>`;
+  }).join('') || '<p style="color:var(--text-muted); font-size:13px;">Sin deuda pendiente</p>';
+}
+
+function renderBuckets() {
+  const impagas = allRows.filter(r => r.estado !== 'Pagada');
+  const result = BUCKETS.map(b => {
+    const match = impagas.filter(r => r.dias >= b.min && r.dias <= b.max);
+    return { ...b, count: match.length, total: match.reduce((s,r) => s + r.saldo, 0) };
+  });
+  document.getElementById('buckets-demora').innerHTML = result.map(b =>
+    `<div class="bucket-row">
+      <span class="bucket-dot" style="background:${b.color};"></span>
+      <span class="bucket-label">${b.label}</span>
+      <span class="bucket-count">${b.count} comp.</span>
+      <span class="bucket-val">${fmtARS(b.total)}</span>
+    </div>`
+  ).join('');
+}
+
+function getFiltered() {
+  const estado = document.getElementById('filter-estado').value;
+  const diasMin = parseInt(document.getElementById('filter-dias-min').value) || 0;
+  const clienteQ = document.getElementById('filter-cliente').value.toLowerCase();
+  return allRows.filter(r =>
+    (!estado || r.estado === estado) &&
+    r.dias >= diasMin &&
+    (!clienteQ || r.cliente.toLowerCase().includes(clienteQ))
+  );
+}
+
+function applyFiltersAndRender() {
+  currentPage = 1;
+  renderTable();
+}
+
+function renderTable() {
+  const filtered = getFiltered();
+  const sorted = [...filtered].sort((a, b) => {
+    const va = a[sortCol], vb = b[sortCol];
+    if (typeof va === 'number') return (va - vb) * sortDir;
+    return String(va).localeCompare(String(vb)) * sortDir;
+  });
+
+  const total = sorted.length;
+  const pages = Math.ceil(total / PAGE_SIZE) || 1;
+  currentPage = Math.min(currentPage, pages);
+  const slice = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const totalSaldo = filtered.reduce((s,r) => s + r.saldo, 0);
+  const totalMonto = filtered.reduce((s,r) => s + r.monto, 0);
+
+  document.getElementById('table-body').innerHTML = slice.map(r => `
+    <tr>
+      <td>${r.cliente}</td>
+      <td class="num" style="color:var(--text-muted);">${r.nro}</td>
+      <td>${r.fecha}</td>
+      <td class="num">${fmtARS(r.monto)}</td>
+      <td class="num" style="font-weight:500;">${r.saldo > 0 ? fmtARS(r.saldo) : '—'}</td>
+      <td class="num"><span class="dias-pill ${diasClass(r.dias)}">${r.dias}d</span></td>
+      <td>${estadoBadge(r.estado)}</td>
+      <td style="color:var(--text-muted);">${r.fechapago}</td>
+    </tr>`
+  ).join('');
+
+  document.getElementById('table-foot').innerHTML = `
+    <tr>
+      <td colspan="3">Total (${total} comprobantes)</td>
+      <td class="num">${fmtARS(totalMonto)}</td>
+      <td class="num">${fmtARS(totalSaldo)}</td>
+      <td colspan="3"></td>
+    </tr>`;
+
+  document.getElementById('pag-info').textContent = `Página ${currentPage} de ${pages}`;
+  document.getElementById('pag-prev').disabled = currentPage === 1;
+  document.getElementById('pag-next').disabled = currentPage === pages;
+
+  document.querySelectorAll('th[data-col]').forEach(th => {
+    th.classList.toggle('active', th.dataset.col === sortCol);
+    const icon = th.querySelector('.sort-icon');
+    if (icon) icon.textContent = th.dataset.col === sortCol ? (sortDir === 1 ? '↑' : '↓') : '↕';
+  });
+}
+
+document.querySelectorAll('th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    sortDir = (sortCol === col) ? -sortDir : -1;
+    sortCol = col;
+    renderTable();
+  });
+});
+
+['filter-estado','filter-dias-min','filter-cliente'].forEach(id => {
+  document.getElementById(id).addEventListener('input', applyFiltersAndRender);
+});
+
+document.getElementById('pag-prev').addEventListener('click', () => { currentPage--; renderTable(); });
+document.getElementById('pag-next').addEventListener('click', () => { currentPage++; renderTable(); });
+
+document.getElementById('file-input').addEventListener('change', function() {
+  if (this.files[0]) parseFile(this.files[0]);
+});
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) parseFile(e.dataTransfer.files[0]); });
+document.getElementById('btn-reload').addEventListener('click', () => {
+  document.getElementById('file-input').value = '';
+  document.getElementById('screen-dashboard').style.display = 'none';
+  document.getElementById('screen-upload').style.display = 'flex';
+});
+</script>
+</body>
+</html>

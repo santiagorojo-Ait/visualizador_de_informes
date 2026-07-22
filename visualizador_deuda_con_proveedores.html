@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deuda con proveedores — Boxer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-page: #1a1a19; --bg-card: #242423; --bg-card-2: #2c2c2a;
+    --border: rgba(255,255,255,0.10); --border-strong: rgba(255,255,255,0.18);
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --radius: 8px; --accent: #3987e5;
+    --c-red: #e34948; --c-amber: #eda100; --c-green: #1baf7a; --c-blue: #3987e5;
+  }
+  body { background: var(--bg-page); color: var(--text-primary); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.5; min-height: 100vh; padding: 2rem; }
+
+  /* UPLOAD */
+  #screen-upload { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 4rem); gap: 1.5rem; text-align: center; }
+  .upload-logo { font-size: 13px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .upload-heading { font-size: 22px; font-weight: 500; color: var(--text-primary); }
+  .upload-sub { font-size: 14px; color: var(--text-secondary); max-width: 380px; }
+  .upload-zone { width: 100%; max-width: 420px; border: 1.5px dashed var(--border-strong); border-radius: 12px; padding: 3rem 2rem; cursor: pointer; transition: background 0.15s, border-color 0.15s; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .upload-zone:hover, .upload-zone.drag-over { background: var(--bg-card); border-color: var(--accent); }
+  .upload-zone i { font-size: 40px; color: var(--text-muted); }
+  .upload-zone p { font-size: 13px; color: var(--text-secondary); }
+  .upload-btn { display: inline-block; padding: 8px 20px; background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); color: var(--text-primary); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.12s; }
+  .upload-btn:hover { background: var(--bg-card-2); }
+
+  /* DASHBOARD */
+  #screen-dashboard { display: none; }
+  .dash-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 12px; }
+  .dash-title { font-size: 18px; font-weight: 500; color: var(--text-primary); }
+  .dash-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+  .btn-reload { display: flex; align-items: center; gap: 6px; padding: 7px 14px; background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: background 0.12s, color 0.12s; white-space: nowrap; }
+  .btn-reload:hover { background: var(--bg-card-2); color: var(--text-primary); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.5rem; border-bottom: 0.5px solid var(--border); padding-bottom: 0; }
+  .tab-btn { padding: 8px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: color 0.15s, border-color 0.15s; margin-bottom: -1px; }
+  .tab-btn:hover { color: var(--text-secondary); }
+  .tab-btn.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* KPI */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .kpi { background: var(--bg-card); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .kpi-value { font-size: 22px; font-weight: 500; color: var(--text-primary); }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .kpi-value.danger { color: var(--c-red); }
+  .kpi-value.warning { color: var(--c-amber); }
+  .kpi-value.neutral { color: var(--text-secondary); }
+
+  /* PANELS */
+  .panel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .panel-row { grid-template-columns: 1fr; } }
+  .panel { background: var(--bg-card); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .panel-title { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; }
+
+  /* BARS */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-name { width: 110px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bar-track { flex: 1; background: var(--bg-card-2); border-radius: 4px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 500; color: #fff; white-space: nowrap; }
+
+  /* TIPO COMPROBANTE */
+  .tipo-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .tipo-row:last-child { border-bottom: none; }
+  .tipo-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .tipo-label { flex: 1; font-size: 13px; color: var(--text-primary); }
+  .tipo-count { font-size: 12px; color: var(--text-muted); width: 60px; text-align: right; }
+  .tipo-val { font-size: 13px; font-weight: 500; color: var(--text-primary); width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filter-bar select, .filter-bar input { background: var(--bg-card-2); border: 0.5px solid var(--border-strong); border-radius: var(--radius); color: var(--text-primary); font-size: 12px; padding: 6px 10px; outline: none; }
+  .filter-bar select:focus, .filter-bar input:focus { border-color: var(--accent); }
+  .filter-label { font-size: 12px; color: var(--text-muted); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 500; color: var(--text-muted); border-bottom: 0.5px solid var(--border-strong); white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { color: var(--text-secondary); }
+  th.active .sort-icon { opacity: 1; color: var(--accent); }
+  .sort-icon { margin-left: 4px; opacity: 0.4; font-size: 10px; }
+  td { padding: 9px 10px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-card-2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  tfoot td { font-weight: 500; border-top: 1px solid var(--border-strong); border-bottom: none; color: var(--text-secondary); }
+
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .badge-factura  { background: rgba(57,135,229,0.15); color: #7fb3f0; }
+  .badge-interno  { background: rgba(237,161,0,0.15);  color: #f0c040; }
+  .badge-nc       { background: rgba(27,175,122,0.15); color: #5ecba1; }
+  .badge-nd       { background: rgba(235,104,52,0.18); color: #f09060; }
+  .badge-otro     { background: rgba(137,135,129,0.2); color: #b0ae a8; }
+
+  .deuda-pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .deuda-alta  { background: rgba(227,73,72,0.15);  color: #f08080; }
+  .deuda-media { background: rgba(237,161,0,0.15);  color: #f0c040; }
+  .deuda-baja  { background: rgba(27,175,122,0.15); color: #5ecba1; }
+  .deuda-cero  { color: var(--text-muted); }
+
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 12px; justify-content: flex-end; font-size: 12px; color: var(--text-muted); }
+  .pagination button { background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); color: var(--text-secondary); padding: 4px 10px; cursor: pointer; font-size: 12px; transition: background 0.12s; }
+  .pagination button:hover:not(:disabled) { background: var(--bg-card-2); color: var(--text-primary); }
+  .pagination button:disabled { opacity: 0.35; cursor: default; }
+</style>
+</head>
+<body>
+
+<!-- UPLOAD -->
+<div id="screen-upload">
+  <span class="upload-logo">Boxer · Informes</span>
+  <h1 class="upload-heading">Deuda con proveedores</h1>
+  <p class="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el estado de deuda pendiente con proveedores</p>
+  <div class="upload-zone" id="drop-zone">
+    <i class="ti ti-file-spreadsheet"></i>
+    <p>Arrastrá el archivo aquí</p>
+    <label class="upload-btn" for="file-input">
+      <i class="ti ti-upload" style="font-size:13px; margin-right:4px;"></i> Buscar archivo
+    </label>
+    <p style="font-size:11px; color:var(--text-muted);">Deuda_pendiente_proveedores.xlsx</p>
+  </div>
+  <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none;">
+</div>
+
+<!-- DASHBOARD -->
+<div id="screen-dashboard">
+  <div class="dash-header">
+    <div>
+      <p class="dash-title">Deuda con proveedores</p>
+      <p class="dash-sub" id="dash-sub">—</p>
+    </div>
+    <button class="btn-reload" id="btn-reload">
+      <i class="ti ti-upload" style="font-size:13px;"></i> Cargar otro archivo
+    </button>
+  </div>
+
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="resumen">Resumen por proveedor</button>
+    <button class="tab-btn" data-tab="comprobantes">Comprobantes adeudados</button>
+  </div>
+
+  <!-- TAB: RESUMEN -->
+  <div class="tab-panel active" id="tab-resumen">
+    <div class="panel-row">
+      <div class="panel">
+        <p class="panel-title">Mayores deudas por proveedor</p>
+        <div id="bars-proveedores"></div>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Distribución por tipo de comprobante</p>
+        <div id="tipos-comprobante"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Todos los proveedores con deuda</p>
+      <div class="filter-bar">
+        <span class="filter-label">Buscar</span>
+        <input type="text" id="filter-proveedor" placeholder="Nombre del proveedor…" style="width:220px;">
+
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-col="proveedor">Proveedor <span class="sort-icon">↕</span></th>
+              <th data-col="deuda" class="num">Deuda pendiente <span class="sort-icon">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="table-resumen-body"></tbody>
+          <tfoot id="table-resumen-foot"></tfoot>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="pag-r-info"></span>
+        <button id="pag-r-prev">‹ Anterior</button>
+        <button id="pag-r-next">Siguiente ›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: COMPROBANTES -->
+  <div class="tab-panel" id="tab-comprobantes">
+    <div class="panel">
+      <p class="panel-title">Comprobantes con deuda pendiente</p>
+      <div class="filter-bar">
+        <span class="filter-label">Tipo</span>
+        <select id="filter-tipo">
+          <option value="">Todos</option>
+          <option value="Factura">Facturas</option>
+          <option value="Comprobante interno">Comp. internos</option>
+          <option value="Notas de Crédito">Notas de crédito</option>
+          <option value="Notas de Débito">Notas de débito</option>
+        </select>
+        <span class="filter-label">Buscar proveedor</span>
+        <input type="text" id="filter-comp-proveedor" placeholder="Nombre…" style="width:180px;">
+
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-col2="proveedor">Proveedor <span class="sort-icon">↕</span></th>
+              <th data-col2="fecha">Fecha fact. <span class="sort-icon">↕</span></th>
+              <th data-col2="tipo">Tipo <span class="sort-icon">↕</span></th>
+              <th data-col2="nro" class="num">Nro. factura <span class="sort-icon">↕</span></th>
+              <th data-col2="monto" class="num">Monto total <span class="sort-icon">↕</span></th>
+              <th data-col2="deuda" class="num">Deuda <span class="sort-icon">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="table-comp-body"></tbody>
+          <tfoot id="table-comp-foot"></tfoot>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="pag-c-info"></span>
+        <button id="pag-c-prev">‹ Anterior</button>
+        <button id="pag-c-next">Siguiente ›</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmtARS = v => '$' + Math.round(Math.abs(v)).toLocaleString('es-AR');
+const COLORS = ['#e34948','#eb6834','#eda100','#3987e5','#1baf7a','#4a3aa7','#e87ba4','#008300'];
+const PAGE = 20;
+
+let resumenRows = [], compRows = [];
+let sortR = 'deuda', dirR = -1;
+let sortC = 'deuda', dirC = -1;
+let pageR = 1, pageC = 1;
+
+function tipoBadge(t) {
+  const s = (t || '').toLowerCase();
+  if (s.includes('factura'))           return `<span class="badge badge-factura">${t}</span>`;
+  if (s.includes('comprobante'))       return `<span class="badge badge-interno">${t}</span>`;
+  if (s.includes('crédito') || s.includes('credito')) return `<span class="badge badge-nc">${t}</span>`;
+  if (s.includes('débito') || s.includes('debito'))   return `<span class="badge badge-nd">${t}</span>`;
+  return `<span class="badge badge-otro">${t}</span>`;
+}
+
+function deudaPill(v) {
+  if (!v || v <= 0) return `<span class="deuda-cero">—</span>`;
+  if (v >= 1000000) return `<span class="deuda-pill deuda-alta">${fmtARS(v)}</span>`;
+  if (v >= 100000)  return `<span class="deuda-pill deuda-media">${fmtARS(v)}</span>`;
+  return `<span class="deuda-pill deuda-baja">${fmtARS(v)}</span>`;
+}
+
+function parseExcelDate(v) {
+  if (!v) return '';
+  if (typeof v === 'number') {
+    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+    return d.toLocaleDateString('es-AR');
+  }
+  const s = String(v);
+  return s.split(' ')[0];
+}
+
+function normalize(r) {
+  const k = {};
+  Object.keys(r).forEach(key => { k[key.trim().toLowerCase().replace(/\s+/g, '_')] = r[key]; });
+  return k;
+}
+
+function tipoGroup(t) {
+  const s = (t || '').toLowerCase();
+  if (s.includes('factura'))     return 'Factura';
+  if (s.includes('comprobante')) return 'Comprobante interno';
+  if (s.includes('crédito') || s.includes('credito')) return 'Nota de crédito';
+  if (s.includes('débito') || s.includes('debito'))   return 'Nota de débito';
+  return 'Otro';
+}
+
+function parseFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+
+    // HOJA 1: resumen
+    const ws1 = wb.Sheets[wb.SheetNames[0]];
+    const raw1 = XLSX.utils.sheet_to_json(ws1);
+    resumenRows = raw1.map(r => {
+      const n = normalize(r);
+      const deudaRaw = parseFloat(n.deuda) || 0;
+      return { proveedor: String(n.proveedor || ''), deuda: Math.abs(deudaRaw) };
+    }).filter(r => r.proveedor);
+
+    // HOJA 2: comprobantes
+    const ws2 = wb.Sheets[wb.SheetNames[1]];
+    const raw2 = XLSX.utils.sheet_to_json(ws2);
+    compRows = raw2.map(r => {
+      const n = normalize(r);
+      return {
+        proveedor: String(n.proveedor || ''),
+        cuit:      String(n.cuit || ''),
+        fecha:     parseExcelDate(n['fecha_facturación'] || n.fecha_facturacion || n['fecha_de_facturacion'] || n.fecha_facturaci__n || ''),
+        tipo:      String(n['tipo_comprobante'] || n.tipo || ''),
+        nro:       String(n['número_factura'] || n['numero_factura'] || n['número de factura'] || n.n_mero_factura || ''),
+        pventa:    String(n['punto_venta'] || ''),
+        monto:     parseFloat(n['monto_total'] || 0) || 0,
+        deuda:     parseFloat(n.deuda || 0) || 0,
+      };
+    }).filter(r => r.proveedor);
+
+    const fecha = file.name.match(/\d{2}-\d{2}-\d{4}/) ? file.name.match(/\d{2}-\d{2}-\d{4}/)[0] : '';
+    document.getElementById('dash-sub').textContent = `${file.name}${fecha ? ' · Hasta ' + fecha : ''} · ${resumenRows.length} proveedores · ${compRows.length} comprobantes`;
+
+    renderKPIs();
+    renderBars();
+    renderTipos();
+    renderResumenTable();
+    renderCompTable();
+
+    document.getElementById('screen-upload').style.display = 'none';
+    document.getElementById('screen-dashboard').style.display = 'block';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderKPIs() {
+  const conDeuda = resumenRows.filter(r => r.deuda > 0);
+  const totalDeuda = conDeuda.reduce((s, r) => s + r.deuda, 0);
+  const top = conDeuda.sort((a,b) => b.deuda - a.deuda)[0];
+  const compConDeuda = compRows.filter(r => r.deuda > 0);
+  const tiposUnicos = [...new Set(compConDeuda.map(r => tipoGroup(r.tipo)))].length;
+
+  document.getElementById('kpi-row').innerHTML = [
+    { label: 'Deuda total con proveedores', value: fmtARS(totalDeuda), cls: 'danger', sub: `${conDeuda.length} proveedores con deuda` },
+    { label: 'Proveedor al que más se le debe', value: top ? (top.proveedor.split(' ').slice(0,2).join(' ')) : '—', cls: 'warning', sub: top ? fmtARS(top.deuda) : '' },
+    { label: 'Comprobantes adeudados', value: compConDeuda.length, cls: 'neutral', sub: 'con deuda pendiente > 0' },
+    { label: 'Tipos de comprobante', value: tiposUnicos, cls: 'neutral', sub: 'en deuda pendiente' },
+  ].map(k => `<div class="kpi"><p class="kpi-label">${k.label}</p><p class="kpi-value ${k.cls}">${k.value}</p><p class="kpi-sub">${k.sub}</p></div>`).join('');
+}
+
+function renderBars() {
+  const sorted = [...resumenRows].filter(r => r.deuda > 0).sort((a,b) => b.deuda - a.deuda).slice(0, 8);
+  const max = sorted[0]?.deuda || 1;
+  document.getElementById('bars-proveedores').innerHTML = sorted.map((r, i) => {
+    const pct = Math.round(r.deuda / max * 100);
+    const label = r.proveedor.length > 18 ? r.proveedor.slice(0, 18) + '…' : r.proveedor;
+    return `<div class="bar-row">
+      <span class="bar-name" title="${r.proveedor}">${label}</span>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%; background:${COLORS[i % COLORS.length]};">${fmtARS(r.deuda)}</div>
+      </div>
+    </div>`;
+  }).join('') || '<p style="color:var(--text-muted);font-size:13px;">Sin deuda pendiente</p>';
+}
+
+function renderTipos() {
+  const byTipo = {};
+  compRows.filter(r => r.deuda > 0).forEach(r => {
+    const g = tipoGroup(r.tipo);
+    if (!byTipo[g]) byTipo[g] = { count: 0, total: 0 };
+    byTipo[g].count++;
+    byTipo[g].total += r.deuda;
+  });
+  const sorted = Object.entries(byTipo).sort((a,b) => b[1].total - a[1].total);
+  document.getElementById('tipos-comprobante').innerHTML = sorted.map(([tipo, d], i) =>
+    `<div class="tipo-row">
+      <span class="tipo-dot" style="background:${COLORS[i % COLORS.length]};"></span>
+      <span class="tipo-label">${tipo}</span>
+      <span class="tipo-count">${d.count} comp.</span>
+      <span class="tipo-val">${fmtARS(d.total)}</span>
+    </div>`
+  ).join('') || '<p style="color:var(--text-muted);font-size:13px;">Sin datos</p>';
+}
+
+function getResumenFiltered() {
+  const q = document.getElementById('filter-proveedor').value.toLowerCase();
+  return resumenRows.filter(r =>
+    (!q || r.proveedor.toLowerCase().includes(q)) &&
+    r.deuda > 0
+  );
+}
+
+function renderResumenTable() {
+  const filtered = getResumenFiltered();
+  const sorted = [...filtered].sort((a,b) => {
+    const va = a[sortR], vb = b[sortR];
+    return (typeof va === 'number' ? (va - vb) : String(va).localeCompare(String(vb))) * dirR;
+  });
+  const total = sorted.length;
+  const pages = Math.ceil(total / PAGE) || 1;
+  pageR = Math.min(pageR, pages);
+  const slice = sorted.slice((pageR-1)*PAGE, pageR*PAGE);
+  const totalDeuda = filtered.reduce((s,r) => s + r.deuda, 0);
+
+  document.getElementById('table-resumen-body').innerHTML = slice.map(r =>
+    `<tr>
+      <td>${r.proveedor}</td>
+      <td class="num">${deudaPill(r.deuda)}</td>
+    </tr>`
+  ).join('');
+  document.getElementById('table-resumen-foot').innerHTML =
+    `<tr><td>Total (${total} proveedores)</td><td class="num">${fmtARS(totalDeuda)}</td></tr>`;
+  document.getElementById('pag-r-info').textContent = `Página ${pageR} de ${pages}`;
+  document.getElementById('pag-r-prev').disabled = pageR === 1;
+  document.getElementById('pag-r-next').disabled = pageR === pages;
+
+  document.querySelectorAll('th[data-col]').forEach(th => {
+    th.classList.toggle('active', th.dataset.col === sortR);
+    const ic = th.querySelector('.sort-icon');
+    if (ic) ic.textContent = th.dataset.col === sortR ? (dirR === 1 ? '↑' : '↓') : '↕';
+  });
+}
+
+function getCompFiltered() {
+  const tipo = document.getElementById('filter-tipo').value;
+  const q = document.getElementById('filter-comp-proveedor').value.toLowerCase();
+  return compRows.filter(r =>
+    (!tipo || r.tipo.includes(tipo)) &&
+    (!q || r.proveedor.toLowerCase().includes(q)) &&
+    r.deuda > 0
+  );
+}
+
+function renderCompTable() {
+  const filtered = getCompFiltered();
+  const sorted = [...filtered].sort((a,b) => {
+    const va = a[sortC], vb = b[sortC];
+    return (typeof va === 'number' ? (va - vb) : String(va).localeCompare(String(vb))) * dirC;
+  });
+  const total = sorted.length;
+  const pages = Math.ceil(total / PAGE) || 1;
+  pageC = Math.min(pageC, pages);
+  const slice = sorted.slice((pageC-1)*PAGE, pageC*PAGE);
+  const totalMonto = filtered.reduce((s,r) => s + r.monto, 0);
+  const totalDeuda = filtered.reduce((s,r) => s + r.deuda, 0);
+
+  document.getElementById('table-comp-body').innerHTML = slice.map(r =>
+    `<tr>
+      <td>${r.proveedor}</td>
+      <td style="color:var(--text-muted);">${r.fecha}</td>
+      <td>${tipoBadge(r.tipo)}</td>
+      <td class="num" style="color:var(--text-muted);">${r.nro}</td>
+      <td class="num">${fmtARS(r.monto)}</td>
+      <td class="num">${deudaPill(r.deuda)}</td>
+    </tr>`
+  ).join('');
+  document.getElementById('table-comp-foot').innerHTML =
+    `<tr><td colspan="4">Total (${total} comprobantes)</td><td class="num">${fmtARS(totalMonto)}</td><td class="num">${fmtARS(totalDeuda)}</td></tr>`;
+  document.getElementById('pag-c-info').textContent = `Página ${pageC} de ${pages}`;
+  document.getElementById('pag-c-prev').disabled = pageC === 1;
+  document.getElementById('pag-c-next').disabled = pageC === pages;
+
+  document.querySelectorAll('th[data-col2]').forEach(th => {
+    th.classList.toggle('active', th.dataset.col2 === sortC);
+    const ic = th.querySelector('.sort-icon');
+    if (ic) ic.textContent = th.dataset.col2 === sortC ? (dirC === 1 ? '↑' : '↓') : '↕';
+  });
+}
+
+// TABS
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// SORT resumen
+document.querySelectorAll('th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    dirR = sortR === col ? -dirR : -1;
+    sortR = col; pageR = 1;
+    renderResumenTable();
+  });
+});
+
+// SORT comprobantes
+document.querySelectorAll('th[data-col2]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col2;
+    dirC = sortC === col ? -dirC : -1;
+    sortC = col; pageC = 1;
+    renderCompTable();
+  });
+});
+
+// FILTERS resumen
+['filter-proveedor'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { pageR = 1; renderResumenTable(); });
+});
+
+// FILTERS comp
+['filter-tipo','filter-comp-proveedor'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { pageC = 1; renderCompTable(); });
+});
+
+// PAGINATION resumen
+document.getElementById('pag-r-prev').addEventListener('click', () => { pageR--; renderResumenTable(); });
+document.getElementById('pag-r-next').addEventListener('click', () => { pageR++; renderResumenTable(); });
+
+// PAGINATION comp
+document.getElementById('pag-c-prev').addEventListener('click', () => { pageC--; renderCompTable(); });
+document.getElementById('pag-c-next').addEventListener('click', () => { pageC++; renderCompTable(); });
+
+// FILE
+document.getElementById('file-input').addEventListener('change', function() { if (this.files[0]) parseFile(this.files[0]); });
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) parseFile(e.dataTransfer.files[0]); });
+document.getElementById('btn-reload').addEventListener('click', () => {
+  document.getElementById('file-input').value = '';
+  document.getElementById('screen-dashboard').style.display = 'none';
+  document.getElementById('screen-upload').style.display = 'flex';
+});
+</script>
+</body>
+</html>

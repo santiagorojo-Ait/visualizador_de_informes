@@ -161,6 +161,9 @@ export default function DemoraVentasCobranzas() {
           <span className="upload-logo">Boxer · Informes</span>
           <h1 className="upload-heading">Demora entre ventas y cobranzas</h1>
           <p className="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el informe de cobranzas</p>
+          <p className="upload-boxer-path">
+            Descargá el archivo desde: Informes › Informes parciales › Clientes › Demora entre ventas y cobranzas
+          </p>
           <div
             className={`upload-zone${dragOver ? ' drag-over' : ''}`}
             onDragOver={e => { e.preventDefault(); setDragOver(true) }}

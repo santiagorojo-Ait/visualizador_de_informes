@@ -86,6 +86,9 @@ export default function VentasMensualesEmpleado() {
           <span className="upload-logo">Boxer · Informes</span>
           <h1 className="upload-heading">Ventas mensuales por empleado</h1>
           <p className="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el informe</p>
+          <p className="upload-boxer-path">
+            Descargá el archivo desde: Informes › Informes parciales › Ventas › Ventas mensuales por empleado
+          </p>
           <div
             className={`upload-zone${dragOver ? ' drag-over' : ''}`}
             onDragOver={e => { e.preventDefault(); setDragOver(true) }}

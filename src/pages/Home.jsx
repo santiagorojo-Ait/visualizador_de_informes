@@ -6,21 +6,21 @@ const reports = [
     icon: 'ti-clock-dollar',
     title: 'Demora entre ventas y cobranzas',
     desc: 'Analizá el tiempo entre la emisión de comprobantes y su cobro. Identificá clientes con deuda pendiente y demoras críticas.',
-    filename: 'DemoraVentasCobranzas.xlsx',
+    boxerPath: 'Informes › Informes parciales › Clientes › Demora entre ventas y cobranzas',
   },
   {
     path: '/deuda-proveedores',
     icon: 'ti-building-store',
     title: 'Deuda con proveedores',
     desc: 'Visualizá el estado de deuda pendiente con proveedores, clasificada por tipo de comprobante y monto adeudado.',
-    filename: 'Deuda_pendiente_proveedores.xlsx',
+    boxerPath: 'Informes › Informes parciales › Compras y proveedores › Deuda con proveedores',
   },
   {
     path: '/ventas-mensuales-empleado',
     icon: 'ti-users',
     title: 'Ventas mensuales por empleado',
     desc: 'Compará el desempeño de ventas de cada empleado en el período, desglosado por medio de pago.',
-    filename: 'Informe_ventas_mensual.xlsx',
+    boxerPath: 'Informes › Informes parciales › Ventas › Ventas mensuales por empleado',
   },
 ]
 
@@ -38,6 +38,9 @@ export default function Home() {
             <i className={`ti ${r.icon} card-icon`}></i>
             <p className="card-title">{r.title}</p>
             <p className="card-desc">{r.desc}</p>
+            <p className="boxer-path">
+              Descargá el archivo desde: {r.boxerPath}
+            </p>
             <p className="card-cta">Abrir informe →</p>
           </Link>
         ))}

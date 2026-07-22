@@ -187,6 +187,9 @@ export default function DeudaProveedores() {
           <span className="upload-logo">Boxer · Informes</span>
           <h1 className="upload-heading">Deuda con proveedores</h1>
           <p className="upload-sub">Cargá el Excel exportado desde Boxer para visualizar el estado de deuda pendiente con proveedores</p>
+          <p className="upload-boxer-path">
+            Descargá el archivo desde: Informes › Informes parciales › Compras y proveedores › Deuda con proveedores
+          </p>
           <div
             className={`upload-zone${dragOver ? ' drag-over' : ''}`}
             onDragOver={e => { e.preventDefault(); setDragOver(true) }}
